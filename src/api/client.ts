@@ -5,7 +5,12 @@ import axios, {
 } from "axios";
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5001/api_v1";
+  import.meta.env.VITE_API_URL?.trim() ||
+  (import.meta.env.DEV ? "http://localhost:5001/api" : "");
+
+if (!API_BASE_URL) {
+  throw new Error("VITE_API_URL is required in environment variables");
+}
 
 // In-memory access token store (never persisted to localStorage)
 let inMemoryAccessToken: string | null = null;
