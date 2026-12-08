@@ -14,41 +14,25 @@ export interface VerifyPaymentPayload {
   razorpay_signature: string;
 }
 
-export interface VerifyPaymentData {
-  orderId: string;
-  status: "paid";
-}
-
-export interface OrderStatusData {
-  orderId: string;
-  status: "created" | "paid" | "failed";
-  payments: unknown[];
-}
-
-export const createOrder = async (eventId: string): Promise<CreateOrderData> => {
-  const { data } = await apiClient.post<{
-    success: boolean;
-    data: CreateOrderData;
-  }>(`/events/${eventId}/register`);
+export const createOrder = async (eventId: string) => {
+  const { data } = await apiClient.post<{ success: boolean; data: CreateOrderData }>(
+    `/events/${eventId}/register`
+  );
   return data.data;
 };
 
-export const verifyPayment = async (
-  payload: VerifyPaymentPayload
-): Promise<VerifyPaymentData> => {
+export const verifyPayment = async (payload: VerifyPaymentPayload) => {
   const { data } = await apiClient.post<{
     success: boolean;
-    data: VerifyPaymentData;
+    data: { orderId: string; status: "paid" };
   }>("/payments/verify", payload);
   return data.data;
 };
 
-export const getOrderStatus = async (
-  orderId: string
-): Promise<OrderStatusData> => {
+export const getOrderStatus = async (orderId: string) => {
   const { data } = await apiClient.get<{
     success: boolean;
-    data: OrderStatusData;
+    data: { orderId: string; status: string; payments: unknown[] };
   }>(`/payments/status/${orderId}`);
   return data.data;
 };

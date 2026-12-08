@@ -1,44 +1,30 @@
 import apiClient from "./client";
 import type { AuthResponse, User } from "../types";
 
-export interface LoginPayload {
-  student_id: string;
-  password: string;
-}
-
-export interface RegisterPayload {
-  student_id: string;
-  password: string;
-  student_name: string;
-}
-
-export const login = async (payload: LoginPayload): Promise<AuthResponse> => {
+export const login = async (payload: { student_id: string; password: string }) => {
   const { data } = await apiClient.post<AuthResponse>("/auth/login", payload);
   return data;
 };
 
-export const register = async (
-  payload: RegisterPayload
-): Promise<AuthResponse> => {
-  const { data } = await apiClient.post<AuthResponse>(
-    "/auth/register",
-    payload
-  );
+export const register = async (payload: {
+  student_id: string;
+  password: string;
+  student_name: string;
+}) => {
+  const { data } = await apiClient.post<AuthResponse>("/auth/register", payload);
   return data;
 };
 
-export const refresh = async (): Promise<AuthResponse> => {
+export const refresh = async () => {
   const { data } = await apiClient.post<AuthResponse>("/auth/refresh");
   return data;
 };
 
-export const logout = async (): Promise<void> => {
+export const logout = async () => {
   await apiClient.post("/auth/logout");
 };
 
-export const me = async (): Promise<User> => {
-  const { data } = await apiClient.get<{ success: boolean; user: User }>(
-    "/auth/get-me"
-  );
+export const me = async () => {
+  const { data } = await apiClient.get<{ success: boolean; user: User }>("/auth/get-me");
   return data.user;
 };

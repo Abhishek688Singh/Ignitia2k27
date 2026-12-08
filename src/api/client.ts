@@ -1,8 +1,4 @@
-import axios, {
-  AxiosError,
-  AxiosHeaders,
-  type InternalAxiosRequestConfig,
-} from "axios";
+import axios, { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_URL?.trim() ||
@@ -12,109 +8,85 @@ if (!API_BASE_URL) {
   throw new Error("VITE_API_URL is required in environment variables");
 }
 
-// In-memory access token store (never persisted to localStorage)
-let inMemoryAccessToken: string | null = null;
-let onAuthFailureCallback: (() => void) | null = null;
+// access token stays in memory; refresh token lives in httpOnly cookie
+let accessToken: string | null = null;
+let onAuthFailure: (() => void) | null = null;
+let refreshPromise: Promise<string | null> | null = null;
 
 export const setAccessToken = (token: string | null) => {
-  inMemoryAccessToken = token;
+  accessToken = token;
 };
 
-export const getAccessToken = (): string | null => inMemoryAccessToken;
-
-export const setOnAuthFailure = (callback: (() => void) | null) => {
-  onAuthFailureCallback = callback;
+export const setOnAuthFailure = (cb: (() => void) | null) => {
+  onAuthFailure = cb;
 };
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
-  headers: {
-    "Content-Type": "application/json",
-  },
+  headers: { "Content-Type": "application/json" },
 });
 
-// Separate axios instance for refresh calls so interceptors never loop
+// separate instance so /auth/refresh never re-enters response interceptors
 const refreshClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
 });
 
-interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+interface RetryConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
 
-let refreshPromise: Promise<string | null> | null = null;
-
-const performTokenRefresh = async (): Promise<string | null> => {
+const refreshAccessToken = async (): Promise<string | null> => {
   try {
-    const response = await refreshClient.post<{ accessToken: string }>(
-      "/auth/refresh"
-    );
-    const newToken = response.data.accessToken;
-    setAccessToken(newToken);
-    return newToken;
+    const { data } = await refreshClient.post<{ accessToken: string }>("/auth/refresh");
+    accessToken = data.accessToken;
+    return accessToken;
   } catch {
-    setAccessToken(null);
+    accessToken = null;
     return null;
   }
 };
 
 apiClient.interceptors.request.use((config) => {
-  if (inMemoryAccessToken) {
+  if (accessToken) {
     const headers = AxiosHeaders.from(config.headers);
-    headers.set("Authorization", `Bearer ${inMemoryAccessToken}`);
+    headers.set("Authorization", `Bearer ${accessToken}`);
     config.headers = headers;
   }
   return config;
 });
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (res) => res,
   async (error: AxiosError) => {
-    const originalRequest = error.config as RetryableRequestConfig | undefined;
+    const req = error.config as RetryConfig | undefined;
+    const url = req?.url || "";
+    const skipRefresh =
+      !req ||
+      error.response?.status !== 401 ||
+      req._retry ||
+      url.includes("/auth/refresh") ||
+      url.includes("/auth/login") ||
+      url.includes("/auth/register");
 
-    if (!originalRequest || error.response?.status !== 401) {
-      return Promise.reject(error);
-    }
+    if (skipRefresh) return Promise.reject(error);
 
-    const requestUrl = originalRequest.url || "";
-    const isAuthEndpoint =
-      requestUrl.includes("/auth/refresh") ||
-      requestUrl.includes("/auth/login") ||
-      requestUrl.includes("/auth/register");
-
-    if (originalRequest._retry || isAuthEndpoint) {
-      return Promise.reject(error);
-    }
-
-    originalRequest._retry = true;
-
-    if (!refreshPromise) {
-      refreshPromise = performTokenRefresh().finally(() => {
-        refreshPromise = null;
-      });
-    }
+    req._retry = true;
+    refreshPromise ??= refreshAccessToken().finally(() => {
+      refreshPromise = null;
+    });
 
     const newToken = await refreshPromise;
-
     if (!newToken) {
-      if (onAuthFailureCallback) {
-        onAuthFailureCallback();
-      } else if (
-        typeof window !== "undefined" &&
-        window.location.pathname !== "/login"
-      ) {
-        window.location.assign("/login");
-      }
+      onAuthFailure?.();
       return Promise.reject(error);
     }
 
-    const headers = AxiosHeaders.from(originalRequest.headers);
+    const headers = AxiosHeaders.from(req.headers);
     headers.set("Authorization", `Bearer ${newToken}`);
-    originalRequest.headers = headers;
-
-    return apiClient(originalRequest);
+    req.headers = headers;
+    return apiClient(req);
   }
 );
 

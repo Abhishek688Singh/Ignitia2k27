@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import * as authApi from "../api/auth";
 import { setAccessToken, setOnAuthFailure } from "../api/client";
@@ -17,96 +10,68 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (student_id: string, password: string) => Promise<void>;
-  register: (
-    student_id: string,
-    password: string,
-    student_name: string
-  ) => Promise<void>;
+  register: (student_id: string, password: string, student_name: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
-  const [accessTokenState, setAccessTokenState] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const applyAuth = useCallback((token: string | null, nextUser: User | null) => {
-    setAccessToken(token);
-    setAccessTokenState(token);
+  const setSession = (nextToken: string | null, nextUser: User | null) => {
+    setAccessToken(nextToken);
+    setToken(nextToken);
     setUser(nextUser);
-  }, []);
+  };
 
   useEffect(() => {
     setOnAuthFailure(() => {
-      applyAuth(null, null);
+      setSession(null, null);
       navigate("/login");
     });
     return () => setOnAuthFailure(null);
-  }, [applyAuth, navigate]);
+  }, [navigate]);
 
-  // Attempt silent session restore from httpOnly refreshToken cookie on mount
   useEffect(() => {
     let active = true;
     authApi
       .refresh()
-      .then((res) => {
-        if (active) {
-          applyAuth(res.accessToken, res.user);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          applyAuth(null, null);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setIsLoading(false);
-        }
-      });
-
+      .then((res) => active && setSession(res.accessToken, res.user))
+      .catch(() => active && setSession(null, null))
+      .finally(() => active && setIsLoading(false));
     return () => {
       active = false;
     };
-  }, [applyAuth]);
+  }, []);
 
-  const login = useCallback(
-    async (student_id: string, password: string) => {
-      const res = await authApi.login({ student_id, password });
-      applyAuth(res.accessToken, res.user);
-    },
-    [applyAuth]
-  );
+  const login = async (student_id: string, password: string) => {
+    const res = await authApi.login({ student_id, password });
+    setSession(res.accessToken, res.user);
+  };
 
-  const register = useCallback(
-    async (student_id: string, password: string, student_name: string) => {
-      const res = await authApi.register({
-        student_id,
-        password,
-        student_name,
-      });
-      applyAuth(res.accessToken, res.user);
-    },
-    [applyAuth]
-  );
+  const register = async (student_id: string, password: string, student_name: string) => {
+    const res = await authApi.register({ student_id, password, student_name });
+    setSession(res.accessToken, res.user);
+  };
 
-  const logout = useCallback(async () => {
+  const logout = async () => {
     try {
       await authApi.logout();
     } finally {
-      applyAuth(null, null);
+      setSession(null, null);
     }
-  }, [applyAuth]);
+  };
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        accessToken: accessTokenState,
-        isAuthenticated: Boolean(accessTokenState && user),
+        accessToken: token,
+        isAuthenticated: Boolean(token && user),
         isLoading,
         login,
         register,
@@ -118,10 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useAuth(): AuthContextValue {
+export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
 }

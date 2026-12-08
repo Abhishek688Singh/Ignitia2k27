@@ -4,30 +4,6 @@ import { AxiosError } from "axios";
 import { useAuth } from "../context/AuthContext";
 import type { ApiErrorResponse } from "../types";
 
-interface LoginProps {
-  goToPage?: (path: string) => void;
-}
-
-const pageStyle: CSSProperties = {
-  minHeight: "100vh",
-  background: "#0b0b10",
-  color: "#f5f0e6",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  padding: "2rem 1.25rem",
-  fontFamily: "system-ui, -apple-system, sans-serif",
-};
-
-const cardStyle: CSSProperties = {
-  width: "100%",
-  maxWidth: "420px",
-  padding: "2rem",
-  borderRadius: "16px",
-  background: "rgba(255, 255, 255, 0.04)",
-  border: "1px solid rgba(255, 255, 255, 0.12)",
-};
-
 const inputStyle: CSSProperties = {
   width: "100%",
   padding: "0.7rem 0.9rem",
@@ -39,22 +15,15 @@ const inputStyle: CSSProperties = {
   marginTop: "0.4rem",
 };
 
-export default function Login({ goToPage }: LoginProps) {
+export default function Login({ goToPage }: { goToPage?: (path: string) => void }) {
   const navigate = useNavigate();
   const { login, isAuthenticated, user, logout } = useAuth();
-
   const [studentId, setStudentId] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const nav = (path: string) => {
-    if (goToPage) {
-      goToPage(path);
-    } else {
-      navigate(path);
-    }
-  };
+  const nav = (path: string) => (goToPage ? goToPage(path) : navigate(path));
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -65,18 +34,35 @@ export default function Login({ goToPage }: LoginProps) {
       nav("/events");
     } catch (err) {
       const axiosErr = err as AxiosError<ApiErrorResponse>;
-      setError(
-        axiosErr.response?.data?.error?.message ||
-          "Invalid credentials. Please try again."
-      );
+      setError(axiosErr.response?.data?.error?.message || "Invalid credentials.");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <main style={pageStyle}>
-      <div style={cardStyle}>
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "#0b0b10",
+        color: "#f5f0e6",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "2rem 1.25rem",
+        fontFamily: "system-ui, -apple-system, sans-serif",
+      }}
+    >
+      <div
+        style={{
+          width: "100%",
+          maxWidth: "420px",
+          padding: "2rem",
+          borderRadius: "16px",
+          background: "rgba(255, 255, 255, 0.04)",
+          border: "1px solid rgba(255, 255, 255, 0.12)",
+        }}
+      >
         <button
           type="button"
           onClick={() => nav("/events")}
@@ -192,14 +178,7 @@ export default function Login({ goToPage }: LoginProps) {
               {submitting ? "Signing in..." : "Sign In"}
             </button>
 
-            <p
-              style={{
-                textAlign: "center",
-                fontSize: "0.9rem",
-                color: "#b8b5c0",
-                marginTop: "0.5rem",
-              }}
-            >
+            <p style={{ textAlign: "center", fontSize: "0.9rem", color: "#b8b5c0", marginTop: "0.5rem" }}>
               New here?{" "}
               <button
                 type="button"

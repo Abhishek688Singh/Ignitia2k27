@@ -1,186 +1,102 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { AxiosError } from "axios";
-import {
-  verifyPayment,
-  type CreateOrderData,
-  type VerifyPaymentPayload,
-} from "../api/payments";
+import { verifyPayment, type CreateOrderData, type VerifyPaymentPayload } from "../api/payments";
 import { useAuth } from "../context/AuthContext";
 import type { ApiErrorResponse, Event } from "../types";
 
-interface RazorpayFailureResponse {
-  error?: {
-    code?: string;
-    description?: string;
-    reason?: string;
-  };
-}
-
-interface RazorpayInstance {
-  open: () => void;
-  on: (
-    event: "payment.failed",
-    handler: (response: RazorpayFailureResponse) => void
-  ) => void;
-}
-
-interface RazorpayOptions {
-  key: string;
-  order_id: string;
-  amount: number;
-  currency: string;
-  name: string;
-  description: string;
-  prefill?: {
-    name?: string;
-    email?: string;
-  };
-  notes?: Record<string, string>;
-  theme?: {
-    color: string;
-  };
-  modal?: {
-    ondismiss?: () => void;
-  };
-  handler: (response: VerifyPaymentPayload) => void | Promise<void>;
-}
-
 declare global {
   interface Window {
-    Razorpay?: new (options: RazorpayOptions) => RazorpayInstance;
+    Razorpay?: new (options: Record<string, unknown>) => {
+      open: () => void;
+      on: (event: string, cb: (res: { error?: { description?: string } }) => void) => void;
+    };
   }
 }
 
-const RAZORPAY_CHECKOUT_SRC = "https://checkout.razorpay.com/v1/checkout.js";
+const CHECKOUT_SRC = "https://checkout.razorpay.com/v1/checkout.js";
 
-const loadRazorpayScript = (): Promise<void> => {
-  if (typeof window !== "undefined" && window.Razorpay) {
-    return Promise.resolve();
-  }
-
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      `script[src="${RAZORPAY_CHECKOUT_SRC}"]`
-    );
+const loadCheckoutScript = () => {
+  if (window.Razorpay) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(`script[src="${CHECKOUT_SRC}"]`);
     if (existing) {
       existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener(
-        "error",
-        () => reject(new Error("Failed to load Razorpay checkout script")),
-        { once: true }
-      );
+      existing.addEventListener("error", () => reject(new Error("Failed to load Razorpay")), { once: true });
       return;
     }
-
     const script = document.createElement("script");
-    script.src = RAZORPAY_CHECKOUT_SRC;
+    script.src = CHECKOUT_SRC;
     script.async = true;
     script.onload = () => resolve();
-    script.onerror = () =>
-      reject(new Error("Failed to load Razorpay checkout script"));
+    script.onerror = () => reject(new Error("Failed to load Razorpay"));
     document.body.appendChild(script);
   });
 };
-
-interface PaymentModalProps {
-  event: Event;
-  order: CreateOrderData;
-  onSuccess: (event: Event) => void;
-  onClose: (message?: string) => void;
-}
 
 export default function PaymentModal({
   event,
   order,
   onSuccess,
   onClose,
-}: PaymentModalProps) {
+}: {
+  event: Event;
+  order: CreateOrderData;
+  onSuccess: (event: Event) => void;
+  onClose: (message?: string) => void;
+}) {
   const { user } = useAuth();
-  const [status, setStatus] = useState<
-    "loading" | "open" | "verifying" | "failed" | "cancelled"
-  >("loading");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [status, setStatus] = useState<"loading" | "open" | "verifying" | "failed">("loading");
+  const [error, setError] = useState<string | null>(null);
 
-  const openCheckout = useCallback(async () => {
+  const openCheckout = async () => {
     setStatus("loading");
-    setErrorMessage(null);
-
+    setError(null);
     try {
-      await loadRazorpayScript();
-      if (!window.Razorpay) {
-        throw new Error("Razorpay checkout is unavailable");
-      }
-
-      const rzp = new window.Razorpay({
+      await loadCheckoutScript();
+      const rzp = new window.Razorpay!({
         key: order.keyId,
         order_id: order.orderId,
         amount: order.amount,
         currency: order.currency,
         name: "IGNITIA 2K27",
         description: event.name,
-        prefill: {
-          name: user?.student_name || "",
-        },
-        notes: {
-          internal_order_id: order.internalOrderId || "",
-        },
+        prefill: { name: user?.student_name || "" },
+        notes: { internal_order_id: order.internalOrderId || "" },
         theme: { color: "#e09f3e" },
-        modal: {
-          ondismiss: () => {
-            setStatus("cancelled");
-            onClose("Payment cancelled.");
-          },
-        },
-        handler: async (response) => {
+        modal: { ondismiss: () => onClose("Payment cancelled.") },
+        handler: async (res: VerifyPaymentPayload) => {
           setStatus("verifying");
           try {
-            const verified = await verifyPayment({
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_signature: response.razorpay_signature,
-            });
-            if (verified.status === "paid") {
-              onSuccess(event);
-            } else {
+            const verified = await verifyPayment(res);
+            if (verified.status === "paid") onSuccess(event);
+            else {
               setStatus("failed");
-              setErrorMessage("Payment could not be verified.");
+              setError("Payment could not be verified.");
             }
           } catch (err) {
             const axiosErr = err as AxiosError<ApiErrorResponse>;
             setStatus("failed");
-            setErrorMessage(
-              axiosErr.response?.data?.error?.message ||
-                "Payment verification failed."
-            );
+            setError(axiosErr.response?.data?.error?.message || "Payment verification failed.");
           }
         },
       });
-
-      rzp.on("payment.failed", (response) => {
+      rzp.on("payment.failed", (res) => {
         setStatus("failed");
-        setErrorMessage(
-          response.error?.description ||
-            "Payment failed. Please try again."
-        );
+        setError(res.error?.description || "Payment failed. Please try again.");
       });
-
       setStatus("open");
       rzp.open();
     } catch (err) {
       setStatus("failed");
-      setErrorMessage(
-        err instanceof Error ? err.message : "Unable to open Razorpay checkout"
-      );
+      setError(err instanceof Error ? err.message : "Unable to open Razorpay checkout");
     }
-  }, [event, onClose, onSuccess, order, user]);
+  };
 
   useEffect(() => {
     openCheckout();
-  }, [openCheckout]);
+  }, [order.orderId]);
 
-  if (status !== "failed" && status !== "verifying") {
-    return null;
-  }
+  if (status !== "failed" && status !== "verifying") return null;
 
   return (
     <div
@@ -209,19 +125,11 @@ export default function PaymentModal({
         }}
       >
         {status === "verifying" ? (
-          <p style={{ margin: 0 }}>Verifying payment...</p>
+          <p>Verifying payment...</p>
         ) : (
           <>
             <h3 style={{ marginBottom: "0.5rem" }}>Payment Not Completed</h3>
-            <p
-              style={{
-                fontSize: "0.9rem",
-                color: "#fca5a5",
-                marginBottom: "1.25rem",
-              }}
-            >
-              {errorMessage}
-            </p>
+            <p style={{ fontSize: "0.9rem", color: "#fca5a5", marginBottom: "1.25rem" }}>{error}</p>
             <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
               <button
                 type="button"

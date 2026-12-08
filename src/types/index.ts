@@ -15,11 +15,6 @@ export interface RegisteredEvent extends Event {
   registeredAt: string;
 }
 
-export interface EventFilters {
-  type?: string;
-  day?: 1 | 2 | "all";
-}
-
 export interface User {
   student_id: string;
   student_name: string;
@@ -27,15 +22,11 @@ export interface User {
 
 export interface AuthResponse {
   success: boolean;
-  message?: string;
   accessToken: string;
   user: User;
 }
 
 export interface ApiErrorResponse {
   success: false;
-  error: {
-    code: string;
-    message: string;
-  };
+  error: { code: string; message: string };
 }

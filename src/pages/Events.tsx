@@ -1,119 +1,57 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { AxiosError } from "axios";
-import {
-  getEvents,
-  getMyRegisteredEvents,
-  registerForEvent,
-} from "../api/events";
+import { useEffect, useState, type FormEvent } from "react";
+import { getEvents, getMyRegisteredEvents, registerForEvent } from "../api/events";
 import { createOrder, type CreateOrderData } from "../api/payments";
 import { useAuth } from "../context/AuthContext";
 import EventCard from "../components/EventCard";
 import EventFilters from "../components/EventFilters";
 import PaymentModal from "../components/PaymentModal";
-import type { ApiErrorResponse, Event, RegisteredEvent } from "../types";
+import type { Event, RegisteredEvent } from "../types";
 
-interface EventsProps {
-  goToPage?: (path: string) => void;
-}
-
-export default function Events({ goToPage }: EventsProps) {
+export default function Events({ goToPage }: { goToPage?: (path: string) => void }) {
   const { user, isAuthenticated, login, logout } = useAuth();
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [registeringId, setRegisteringId] = useState<string | null>(null);
   const [myRegistrations, setMyRegistrations] = useState<RegisteredEvent[]>([]);
-  const [activePayment, setActivePayment] = useState<{
-    event: Event;
-    order: CreateOrderData;
-  } | null>(null);
+  const [activePayment, setActivePayment] = useState<{ event: Event; order: CreateOrderData } | null>(null);
 
-  const [selectedType, setSelectedType] = useState<string>("all");
+  const [selectedType, setSelectedType] = useState("all");
   const [selectedDay, setSelectedDay] = useState<"all" | 1 | 2>("all");
-
-  // Compact sign-in state for quick testing of protected registration
   const [studentId, setStudentId] = useState("");
   const [password, setPassword] = useState("");
-  const [authError, setAuthError] = useState<string | null>(null);
 
-  const registeredEventIds = useMemo(
-    () => new Set(myRegistrations.map((e) => e.id)),
-    [myRegistrations]
+  const registeredIds = new Set(myRegistrations.map((e) => e.id));
+  const eventTypes = Array.from(new Set(events.map((e) => e.type))).sort();
+  const filteredEvents = events.filter(
+    (e) =>
+      (selectedType === "all" || e.type === selectedType) &&
+      (selectedDay === "all" || e.day === selectedDay)
   );
 
-  const loadMyRegistrations = useCallback(async () => {
+  const loadMyRegistrations = async () => {
     if (!isAuthenticated) {
       setMyRegistrations([]);
       return;
     }
-    try {
-      const data = await getMyRegisteredEvents();
-      setMyRegistrations(data);
-    } catch {
-      // Handled by axios interceptor if 401
-    }
-  }, [isAuthenticated]);
+    setMyRegistrations(await getMyRegisteredEvents());
+  };
 
   useEffect(() => {
     loadMyRegistrations();
-  }, [loadMyRegistrations]);
+  }, [isAuthenticated]);
 
   useEffect(() => {
-    let mounted = true;
-    setLoading(true);
     getEvents()
-      .then((data) => {
-        if (mounted) {
-          setEvents(data);
-          setError(null);
-        }
-      })
-      .catch(() => {
-        if (mounted) {
-          setError("Failed to load events. Please ensure the backend is running.");
-        }
-      })
-      .finally(() => {
-        if (mounted) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
+      .then(setEvents)
+      .finally(() => setLoading(false));
   }, []);
-
-  const eventTypes = useMemo(() => {
-    return Array.from(new Set(events.map((e) => e.type))).sort();
-  }, [events]);
-
-  const filteredEvents = useMemo(() => {
-    return events.filter((event) => {
-      if (selectedType !== "all" && event.type !== selectedType) {
-        return false;
-      }
-      if (selectedDay !== "all" && event.day !== selectedDay) {
-        return false;
-      }
-      return true;
-    });
-  }, [events, selectedType, selectedDay]);
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
-    setAuthError(null);
-    try {
-      await login(studentId, password);
-      setStudentId("");
-      setPassword("");
-    } catch (err) {
-      const axiosErr = err as AxiosError<ApiErrorResponse>;
-      setAuthError(
-        axiosErr.response?.data?.error?.message || "Login failed"
-      );
-    }
+    await login(studentId, password);
+    setStudentId("");
+    setPassword("");
   };
 
   const handleRegister = async (event: Event) => {
@@ -122,7 +60,6 @@ export default function Events({ goToPage }: EventsProps) {
       setStatusMessage("Please sign in above to register for an event.");
       return;
     }
-
     setRegisteringId(event.id);
     try {
       if (event.isPaid) {
@@ -133,12 +70,6 @@ export default function Events({ goToPage }: EventsProps) {
         await loadMyRegistrations();
         setStatusMessage(`Registered for ${event.name}!`);
       }
-    } catch (err) {
-      const axiosErr = err as AxiosError<ApiErrorResponse>;
-      const msg =
-        axiosErr.response?.data?.error?.message ||
-        "Unable to start registration. Please try again.";
-      setStatusMessage(msg);
     } finally {
       setRegisteringId(null);
     }
@@ -180,9 +111,7 @@ export default function Events({ goToPage }: EventsProps) {
             >
               ← Back to Home
             </button>
-            <h1 style={{ fontSize: "clamp(1.8rem, 3vw, 2.5rem)" }}>
-              IGNITIA 2K27 — Events
-            </h1>
+            <h1 style={{ fontSize: "clamp(1.8rem, 3vw, 2.5rem)" }}>IGNITIA 2K27 — Events</h1>
           </div>
 
           {isAuthenticated && user ? (
@@ -272,10 +201,6 @@ export default function Events({ goToPage }: EventsProps) {
           )}
         </header>
 
-        {authError && (
-          <p style={{ color: "#ff6b6b", marginBottom: "1rem" }}>{authError}</p>
-        )}
-
         {statusMessage && (
           <div
             style={{
@@ -284,7 +209,6 @@ export default function Events({ goToPage }: EventsProps) {
               borderRadius: "10px",
               background: "rgba(224, 159, 62, 0.14)",
               border: "1px solid rgba(224, 159, 62, 0.35)",
-              color: "#f5f0e6",
             }}
           >
             {statusMessage}
@@ -326,30 +250,15 @@ export default function Events({ goToPage }: EventsProps) {
                       border: "1px solid rgba(224, 159, 62, 0.25)",
                     }}
                   >
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        marginBottom: "0.35rem",
-                      }}
-                    >
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.35rem" }}>
                       <strong style={{ fontSize: "0.98rem" }}>{reg.name}</strong>
-                      <span style={{ fontSize: "0.78rem", color: "#4ade80" }}>
-                        Registered
-                      </span>
+                      <span style={{ fontSize: "0.78rem", color: "#4ade80" }}>Registered</span>
                     </div>
                     <p style={{ fontSize: "0.82rem", color: "#b8b5c0" }}>
                       {reg.type} · Day {reg.day} · ₹{reg.price}
                     </p>
                     {reg.orderId && (
-                      <p
-                        style={{
-                          fontSize: "0.75rem",
-                          color: "#9c99a6",
-                          marginTop: "0.35rem",
-                        }}
-                      >
+                      <p style={{ fontSize: "0.75rem", color: "#9c99a6", marginTop: "0.35rem" }}>
                         Order: {reg.orderId}
                       </p>
                     )}
@@ -369,9 +278,8 @@ export default function Events({ goToPage }: EventsProps) {
         />
 
         {loading && <p style={{ color: "#b8b5c0" }}>Loading events...</p>}
-        {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
 
-        {!loading && !error && filteredEvents.length === 0 && (
+        {!loading && filteredEvents.length === 0 && (
           <div
             style={{
               textAlign: "center",
@@ -385,7 +293,7 @@ export default function Events({ goToPage }: EventsProps) {
           </div>
         )}
 
-        {!loading && !error && filteredEvents.length > 0 && (
+        {!loading && filteredEvents.length > 0 && (
           <section
             style={{
               display: "grid",
@@ -399,7 +307,7 @@ export default function Events({ goToPage }: EventsProps) {
                 event={event}
                 onRegister={handleRegister}
                 registeringId={registeringId}
-                isRegistered={registeredEventIds.has(event.id)}
+                isRegistered={registeredIds.has(event.id)}
               />
             ))}
           </section>
