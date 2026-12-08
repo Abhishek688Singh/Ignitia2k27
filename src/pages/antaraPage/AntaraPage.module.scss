@@ -1,0 +1,193 @@
+@use "../../assets/global.scss" as *;
+
+.page {
+  min-height: 100svh;
+  width: 100%;
+  background:
+    radial-gradient(circle at 18% 18%, rgba($auroraViolet, 0.38) 0%, transparent 50%),
+    radial-gradient(circle at 82% 78%, rgba($emberAmber, 0.22) 0%, transparent 48%),
+    $twilightIndigo;
+  color: $moonstone;
+  padding: 130px 6vw 4rem;
+  position: relative;
+  overflow-x: hidden;
+}
+
+.mainHamContainer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+
+  .showMainHam {
+    position: fixed;
+    height: 100%;
+    width: 100%;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    clip-path: circle(0% at 60px 60px);
+    transition: clip-path 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+      opacity 0.6s ease-in-out, visibility 0s linear 0.6s;
+
+    @media (max-width: 730px), (aspect-ratio < 8/12) {
+      clip-path: circle(0% at calc(100vw - 48px) 70px);
+    }
+  }
+
+  &.mainHamOpen {
+    .showMainHam {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: all;
+      clip-path: circle(150% at 60px 60px);
+      transition: clip-path 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+        opacity 0.4s ease-in-out, visibility 0s linear 0s;
+
+      @media (max-width: 730px), (aspect-ratio < 8/12) {
+        clip-path: circle(150% at calc(100vw - 48px) 70px);
+      }
+    }
+  }
+}
+
+.container {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.eyebrow {
+  font-family: $regFont;
+  font-size: 0.85rem;
+  letter-spacing: 0.26em;
+  color: $biolumTeal;
+  margin-bottom: 0.6rem;
+}
+
+.title {
+  font-family: $primaryFont;
+  font-size: clamp(2.1rem, 4.4vw, 3.6rem);
+  background: linear-gradient(90deg, $moonstone 0%, $emberAmber 55%, $biolumTeal 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 0.75rem;
+}
+
+.subtitle {
+  font-family: $abtFont;
+  font-size: clamp(1rem, 1.3vw, 1.15rem);
+  color: rgba($moonstone, 0.85);
+  max-width: 64ch;
+  line-height: 1.6;
+  margin-bottom: 2.25rem;
+}
+
+.cardsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2.25rem;
+}
+
+.card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba($auroraViolet, 0.45);
+  border-top: 3px solid $biolumTeal;
+  border-radius: 16px;
+  padding: 1.35rem;
+  backdrop-filter: blur(10px);
+}
+
+.cardTag {
+  font-family: $regFont;
+  font-size: 0.78rem;
+  letter-spacing: 0.2em;
+  color: $emberAmber;
+}
+
+.cardHeading {
+  font-family: $primaryFont;
+  font-size: 1.35rem;
+  color: $moonstone;
+  margin: 0.35rem 0 0.45rem;
+}
+
+.cardBody {
+  font-family: $abtFont;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: rgba($moonstone, 0.8);
+}
+
+.pulseBox {
+  background: rgba($auroraViolet, 0.14);
+  border: 1px solid rgba($biolumTeal, 0.5);
+  border-radius: 20px;
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.pulseRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.pulseDots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.pulseDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, $biolumTeal, $sandhyaRose);
+  box-shadow: 0 0 12px rgba($biolumTeal, 0.75);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.primaryBtn,
+.secondaryBtn {
+  font-family: $primaryFont;
+  font-size: 1rem;
+  padding: 0.85rem 1.7rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.primaryBtn {
+  background: linear-gradient(90deg, $auroraViolet, $sandhyaRose);
+  color: $moonstone;
+  border: 1px solid rgba($moonstone, 0.25);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 22px rgba($auroraViolet, 0.55);
+  }
+}
+
+.secondaryBtn {
+  background: rgba($twilightIndigo, 0.75);
+  color: $biolumTeal;
+  border: 1.5px solid $biolumTeal;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 20px rgba($biolumTeal, 0.4);
+  }
+}
+

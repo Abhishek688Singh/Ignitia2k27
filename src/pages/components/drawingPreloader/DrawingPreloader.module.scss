@@ -1,0 +1,198 @@
+@use "../../../assets/global.scss" as *;
+
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100svh;
+  background-color: $twilightIndigo;
+  background-image:
+    radial-gradient(circle at 20% 25%, rgba($auroraViolet, 0.35) 0%, transparent 55%),
+    radial-gradient(circle at 80% 80%, rgba($emberAmber, 0.22) 0%, transparent 50%),
+    url(/images/paper-texture.webp);
+  background-blend-mode: screen, screen, multiply;
+  background-size: cover;
+  background-position: center;
+
+  .drawingPreloader {
+    filter: drop-shadow(0 0 5px rgba($biolumTeal, 0.45));
+  }
+
+  .mobilePreloader {
+    height: 70vh;
+    min-width: 100svw;
+    width: auto;
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    margin-bottom: calc(5svw);
+  }
+
+  @media (aspect-ratio < 5/8) {
+    .mobilePreloader {
+      right: -10svw;
+      width: auto;
+    }
+  }
+}
+
+.sketchOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2000;
+  pointer-events: none;
+  mask-image: url("/videos/ink-spread-4.gif");
+  mask-size: cover;
+  mask-position: center;
+}
+
+.infoContainer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  height: 100%;
+  width: 100%;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+
+  .btnContainer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    .enterButton {
+      font-family: $primaryFont;
+      font-size: 2rem;
+      color: $moonstone;
+      background: rgba($twilightIndigo, 0.82);
+      border: 2px solid $biolumTeal;
+      padding: 15px 40px;
+      border-radius: 30px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 0 24px rgba($biolumTeal, 0.3), inset 0 0 14px rgba($auroraViolet, 0.35);
+      transform: translate(-12%, 0);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: fit-content;
+      backdrop-filter: blur(8px);
+
+      &:hover {
+        border-color: $emberAmber;
+        color: $emberAmber;
+        box-shadow: 0 0 32px rgba($emberAmber, 0.45);
+        scale: 1.05;
+      }
+
+      .enterButtonText {
+        margin-top: 1px;
+        height: 32px;
+      }
+    }
+  }
+}
+
+.infoText {
+  position: absolute;
+  bottom: 20px;
+  height: fit-content;
+  right: 0px;
+  font-family: $primaryFont;
+  font-size: 1rem;
+  color: $moonstone;
+  background: rgba($twilightIndigo, 0.78);
+  border: 1.5px solid rgba($auroraViolet, 0.7);
+  padding: 15px 22px;
+  border-radius: 20px;
+  text-align: center;
+  width: 40vw;
+  transform: translate(-3%, 0);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+  min-width: 560px;
+}
+
+@media (aspect-ratio < 8/12), (max-width: 730px) {
+  .infoContainer {
+    .btnContainer {
+      .enterButton {
+        transform: none;
+        translate: 0% -100%;
+      }
+    }
+  }
+}
+
+@media (aspect-ratio < 8/12), (max-width: 730px) {
+  .infoText {
+    transform: none;
+    right: 5vw;
+    width: 90svw;
+    min-width: 0px;
+  }
+}
+
+.loadingContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: absolute;
+  top: 20px;
+  right: 20px;
+
+  .loader {
+    width: 60px;
+    height: 60px;
+    border: 4px solid rgba($moonstone, 0.2);
+    border-radius: 50%;
+    border-top-color: $biolumTeal;
+    border-right-color: $auroraViolet;
+    animation: spin 1s ease-in-out infinite;
+    margin-bottom: 20px;
+    box-shadow: 0 0 18px rgba($biolumTeal, 0.35);
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .progressBar {
+    width: 200px;
+    height: 4px;
+    background: rgba($moonstone, 0.18);
+    border-radius: 2px;
+    margin-bottom: 10px;
+    overflow: hidden;
+
+    .progressFill {
+      height: 100%;
+      background: linear-gradient(90deg, $auroraViolet, $biolumTeal, $emberAmber);
+      border-radius: 2px;
+      transition: width 0.3s ease;
+    }
+  }
+
+  .percentage {
+    font-family: $primaryFont;
+    color: $moonstone;
+    font-size: 1.5rem;
+  }
+}
+
+@media (aspect-ratio < 8/12), (max-width: 730px) {
+  .loadingContainer {
+    top: 20%;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
